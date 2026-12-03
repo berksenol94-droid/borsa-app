@@ -1,13 +1,104 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>borsa-app</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Borsa & Kripto Analiz</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #131722; color: #d1d4dc; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .topbar { height: 44px; border-bottom: 1px solid #2a2e39; display: flex; align-items: center; padding: 0 15px; gap: 12px; }
+    .btn { background: #1e222d; color: #d1d4dc; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    .btn.active { background: #2962ff; color: #fff; font-weight: bold; }
+    .main { display: flex; flex: 1; }
+    #chart { flex: 1; height: 100%; }
+    .watchlist { width: 200px; border-left: 1px solid #2a2e39; padding: 10px; }
+    .coin { padding: 9px; cursor: pointer; border-radius: 4px; margin-bottom: 4px; font-size: 13px; display: flex; justify-content: space-between; }
+    .coin:hover, .coin.active { background: #1e222d; color: #2962ff; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <b style="color:#2962ff; font-size:15px;">◈ <span id="symTitle">BTCUSDT</span></b>
+    <span id="livePrice" style="color:#26a69a; font-weight:bold; font-size:14px;">Yükleniyor...</span>
+    <div style="margin-left:15px; display:flex; gap:4px;" id="tfButtons">
+      <button class="btn active" onclick="changeTf('1m', this)">1m</button>
+      <button class="btn" onclick="changeTf('5m', this)">5m</button>
+      <button class="btn" onclick="changeTf('15m', this)">15m</button>
+      <button class="btn" onclick="changeTf('1h', this)">1h</button>
+      <button class="btn" onclick="changeTf('4h', this)">4h</button>
+      <button class="btn" onclick="changeTf('1d', this)">1d</button>
+    </div>
+  </div>
+  <div class="main">
+    <div id="chart"></div>
+    <div class="watchlist">
+      <div style="font-size:11px; color:#868993; margin-bottom:10px; font-weight:bold;">İZLEME LİSTESİ</div>
+      <div class="coin active" onclick="changeSym('BTCUSDT', this)"><span>BTC / USDT</span></div>
+      <div class="coin" onclick="changeSym('ETHUSDT', this)"><span>ETH / USDT</span></div>
+      <div class="coin" onclick="changeSym('SOLUSDT', this)"><span>SOL / USDT</span></div>
+      <div class="coin" onclick="changeSym('XRPUSDT', this)"><span>XRP / USDT</span></div>
+      <div class="coin" onclick="changeSym('AVAXUSDT', this)"><span>AVAX / USDT</span></div>
+    </div>
+  </div>
+
+  <script>
+    let currentSym = 'BTCUSDT';
+    let currentTf = '1m';
+    let ws = null;
+
+    const chartContainer = document.getElementById('chart');
+    const chart = LightweightCharts.createChart(chartContainer, {
+      layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
+      grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
+      timeScale: { timeVisible: true, secondsVisible: false },
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#26a69a', downColor: '#ef5350', borderVisible: false,
+      wickUpColor: '#26a69a', wickDownColor: '#ef5350',
+    });
+
+    function loadChart() {
+      if (ws) ws.close();
+      document.getElementById('symTitle').innerText = currentSym;
+      fetch(`https://binance.com{currentSym}&interval=${currentTf}&limit=200`)
+        .then(r => r.json())
+        .then(data => {
+          const candles = data.map(d => ({
+            time: d[0] / 1000, open: +d[1], high: +d[2], low: +d[3], close: +d[4]
+          }));
+          candleSeries.setData(candles);
+          if (candles.length) document.getElementById('livePrice').innerText = candles[candles.length - 1].close;
+        });
+
+      ws = new WebSocket(`wss://://binance.com{currentSym.toLowerCase()}@kline_${currentTf}`);
+      ws.onmessage = (e) => {
+        const k = JSON.parse(e.data).k;
+        candleSeries.update({ time: k.t / 1000, open: +k.o, high: +k.h, low: +k.l, close: +k.c });
+        document.getElementById('livePrice').innerText = +k.c;
+      };
+    }
+
+    function changeTf(tf, btn) {
+      currentTf = tf;
+      document.querySelectorAll('#tfButtons .btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadChart();
+    }
+
+    function changeSym(sym, el) {
+      currentSym = sym;
+      document.querySelectorAll('.coin').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      loadChart();
+    }
+
+    window.addEventListener('resize', () => {
+      chart.applyOptions({ width: chartContainer.clientWidth, height: chartContainer.clientHeight });
+    });
+
+    loadChart();
+  </script>
+</body>
 </html>

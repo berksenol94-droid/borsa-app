@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "dist": "npm run build && electron-builder --win"
+    "dist": "electron-builder --win"
   },
   "dependencies": {
     "lightweight-charts": "^5.3.0",
@@ -29,7 +29,7 @@
     "appId": "com.borsa.analiz",
     "productName": "BorsaAnaliz",
     "files": [
-      "dist/**/*",
+      "index.html",
       "electron.cjs"
     ],
     "win": {
